@@ -9,14 +9,54 @@
 <body>
   <main class="page">
     <header class="hero">
-      <div>
+      <div class="hero-title">
         <p class="eyebrow">Static + localStorage</p>
         <h1>League Arena</h1>
         <p class="subtitle">
           Cliquez sur un champion pour l’ajouter ou le retirer de la liste “fait”.
         </p>
       </div>
+
+      <button
+        id="settings-toggle"
+        class="settings-toggle"
+        type="button"
+        aria-expanded="false"
+        aria-controls="settings-panel"
+      >
+        ⚙
+      </button>
     </header>
+
+    <section id="settings-panel" class="settings-panel" hidden>
+      <div class="settings-grid">
+        <label class="setting-row">
+          <span>Zoom</span>
+          <input id="zoom-slider" type="range" min="0.6" max="1.5" step="0.1" value="1" />
+          <span id="zoom-value" class="setting-value">100%</span>
+        </label>
+
+        <label class="setting-row">
+          <span>Titre</span>
+          <button id="title-toggle" class="secondary-btn active" type="button">Titre: ON</button>
+        </label>
+
+        <label class="setting-row">
+          <span>Thème</span>
+          <button id="theme-toggle" class="secondary-btn" type="button">Jour / Nuit</button>
+        </label>
+      </div>
+
+      <div class="import-export">
+        <label for="import-export-area">Liste de champions (une ligne par nom)</label>
+        <textarea id="import-export-area" rows="8" placeholder="Aatrox&#10;Ahri&#10;Akali"></textarea>
+
+        <div class="actions">
+          <button id="export-list-btn" class="secondary-btn" type="button">Exporter</button>
+          <button id="import-list-btn" class="secondary-btn" type="button">Importer</button>
+        </div>
+      </div>
+    </section>
 
     <div class="search-box">
       <input
