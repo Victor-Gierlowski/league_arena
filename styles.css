@@ -12,6 +12,7 @@
   --card-done-text: #f0fdf4;
   --card-done-subtext: #dcfce7;
   --card-done-border: #22c55e;
+  --card-base-width: 180px;
   --shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
   --card-scale: 1;
   --card-gap: 10px;
@@ -50,7 +51,6 @@ body {
 }
 
 .page {
-  max-width: 2200px;
   margin: 0 auto;
   padding: 20px clamp(16px, 2vw, 28px) 24px;
 }
@@ -223,7 +223,7 @@ input[type="range"]:focus {
 
 .list {
   display: grid;
-  grid-template-columns: repeat(var(--list-columns), minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--card-base-width) * var(--card-scale)), 1fr));
   gap: var(--card-gap);
 }
 

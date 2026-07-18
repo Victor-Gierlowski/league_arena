@@ -114,6 +114,9 @@ function applySettingsUI(settingsValue) {
   document.documentElement.style.setProperty("--panel-padding", `${16 + (settingsValue.zoom - 1) * 4}px`);
   document.documentElement.style.setProperty("--list-columns", String(layout.columns));
 
+  const baseWidth = settingsValue.showTitle === false ? 110 : 210;
+  document.documentElement.style.setProperty("--card-base-width", `${baseWidth}px`);
+
   zoomSlider.value = settingsValue.zoom || 1;
   zoomValue.textContent = `${Math.round((settingsValue.zoom || 1) * 100)}%`;
 
