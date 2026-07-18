@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>League Arena</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="page">
+    <header class="hero">
+      <div>
+        <p class="eyebrow">Static + localStorage</p>
+        <h1>League Arena</h1>
+        <p class="subtitle">
+          Cliquez sur un champion pour l’ajouter ou le retirer de la liste “fait”.
+        </p>
+      </div>
+    </header>
+
+    <div class="search-box">
+      <input
+        id="champion-search"
+        type="search"
+        placeholder="Rechercher un champion..."
+        autocomplete="off"
+        aria-label="Rechercher un champion"
+      />
+    </div>
+
+    <section class="board">
+      <div class="panel">
+        <div class="panel-header">
+          <h2>À faire</h2>
+          <span id="todo-count" class="count"></span>
+        </div>
+        <div id="todo-list" class="list"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2>Fait</h2>
+          <span id="done-count" class="count"></span>
+        </div>
+        <div id="done-list" class="list"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
