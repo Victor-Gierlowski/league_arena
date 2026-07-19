@@ -11,7 +11,7 @@
     <header class="hero">
       <div class="hero-title">
         <p class="eyebrow">
-          Static + localStorage 
+          Static + localStorage
           <span id="live-badge" class="badge offline">🔴 Serveur OFF</span>
         </p>
         <h1>League Arena</h1>
@@ -20,15 +20,21 @@
         </p>
       </div>
 
-      <button
-        id="settings-toggle"
-        class="settings-toggle"
-        type="button"
-        aria-expanded="false"
-        aria-controls="settings-panel"
-      >
-        ⚙
-      </button>
+      <!-- Nouvelle div pour grouper les boutons en haut à droite -->
+      <div class="header-actions">
+        <a href="./dist/server.exe" download="serveur_lcu.exe" class="download-btn" title="Télécharger l'outil pour synchroniser avec le client">
+          ⬇️ Serveur .exe
+        </a>
+        <button
+          id="settings-toggle"
+          class="settings-toggle"
+          type="button"
+          aria-expanded="false"
+          aria-controls="settings-panel"
+        >
+          ⚙
+        </button>
+      </div>
     </header>
 
     <section id="settings-panel" class="settings-panel" hidden>
