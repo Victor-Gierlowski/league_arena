@@ -194,17 +194,29 @@ async function loadChampions() {
 }
 
 function render(championsList) {
-  const filtered = getFilteredChampions(championsList);
+  let filtered = getFilteredChampions(championsList);
+
+  // --- FILTRAGE LIVE ---
+  // Si on est en champ select, on ne garde QUE les champions proposés par l'API
+  if (lcuState === "live" && liveAvailableIds) {
+    filtered = filtered.filter((champion) => liveAvailableIds.has(champion.key));
+  }
+
   const todo = filtered.filter((champion) => !doneIds.has(champion.id));
   const done = filtered.filter((champion) => doneIds.has(champion.id));
 
   todoList.innerHTML = "";
   doneList.innerHTML = "";
 
+  // Gestion des listes vides
   if (todo.length === 0) {
-    todoList.innerHTML = filtered.length === 0
-      ? '<div class="empty">Aucun résultat pour cette recherche.</div>'
-      : '<div class="empty">Aucun champion à faire.</div>';
+    if (lcuState === "live" && filtered.length > 0) {
+      todoList.innerHTML = '<div class="empty" style="color: #fbbf24; border-color: #fbbf24; background: rgba(251, 191, 36, 0.1);">Tous vos champions "À faire" sont bannis ou pris !<br><br>Choisissez-en un "Fait" ou prenez l\'aléatoire.</div>';
+    } else {
+      todoList.innerHTML = filtered.length === 0
+        ? '<div class="empty">Aucun résultat pour cette recherche.</div>'
+        : '<div class="empty">Aucun champion à faire.</div>';
+    }
   } else {
     todo.forEach((champion) => todoList.appendChild(createCard(champion, false)));
   }
@@ -333,3 +345,52 @@ importListBtn?.addEventListener("click", importCheckedChampions);
     doneList.innerHTML = '<div class="empty">Vérifiez que le fichier existe.</div>';
   }
 })();
+
+// ==========================================
+// --- LOGIQUE LIVE (LCU API POLL) ---
+// ==========================================
+
+const liveBadge = document.getElementById("live-badge");
+let liveAvailableIds = null;
+let lcuState = "offline"; // "offline" | "waiting" | "live"
+
+async function pollLcu() {
+  try {
+    const res = await fetch("http://127.0.0.1:5000/api/available-champions");
+    
+    if (res.ok) {
+      const data = await res.json();
+      // Le python renvoie des IDs numériques, notre JSON a des clés "key" en string
+      liveAvailableIds = new Set(data.map(String));
+      
+      if (lcuState !== "live") {
+        lcuState = "live";
+        liveBadge.textContent = "🟢 En Champ Select";
+        liveBadge.className = "badge live";
+      }
+      render(champions); // On raffraîchit à chaque changement de bans
+    } else {
+      // Serveur en ligne, mais pas en champ select
+      if (lcuState !== "waiting") {
+        lcuState = "waiting";
+        liveBadge.textContent = "🟡 Serveur ON (Attente CS)";
+        liveBadge.className = "badge waiting";
+        liveAvailableIds = null;
+        render(champions);
+      }
+    }
+  } catch (e) {
+    // Le serveur python n'est pas lancé
+    if (lcuState !== "offline") {
+      lcuState = "offline";
+      liveBadge.textContent = "🔴 Serveur OFF";
+      liveBadge.className = "badge offline";
+      liveAvailableIds = null;
+      render(champions);
+    }
+  }
+}
+
+// On sonde le client League of Legends toutes les 2 secondes
+setInterval(pollLcu, 2000);
+setTimeout(pollLcu, 500);
