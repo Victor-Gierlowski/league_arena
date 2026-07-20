@@ -13,9 +13,11 @@ const zoomSlider = document.getElementById("zoom-slider");
 const zoomValue = document.getElementById("zoom-value");
 const themeToggle = document.getElementById("theme-toggle");
 const titleToggle = document.getElementById("title-toggle");
+const anvilsToggle = document.getElementById("anvils-toggle"); // NOUVEAU
 const importExportArea = document.getElementById("import-export-area");
 const exportListBtn = document.getElementById("export-list-btn");
 const importListBtn = document.getElementById("import-list-btn");
+const pinnedAnvilsContainer = document.getElementById("pinned-anvils-container"); // NOUVEAU
 
 function loadDoneIds() {
   try {
@@ -36,13 +38,15 @@ function loadSettings() {
       zoom: 1,
       showTitle: true,
       theme: "dark",
+      pinAnvils: true, // NOUVEAU
       ...(JSON.parse(localStorage.getItem(SETTINGS_KEY) || "{}"))
     };
   } catch {
     return {
       zoom: 1,
       showTitle: true,
-      theme: "dark"
+      theme: "dark",
+      pinAnvils: true
     };
   }
 }
@@ -105,6 +109,7 @@ function getLayout(zoomValue, showTitle) {
     showTitle: showTitle !== false
   };
 }
+
 function applySettingsUI(settingsValue) {
   const layout = getLayout(settingsValue.zoom || 1, settingsValue.showTitle);
 
@@ -125,6 +130,11 @@ function applySettingsUI(settingsValue) {
     titleToggle.classList.toggle("active", settingsValue.showTitle !== false);
   }
 
+  if (anvilsToggle) {
+    anvilsToggle.textContent = settingsValue.pinAnvils === false ? "En haut: OFF" : "En haut: ON";
+    anvilsToggle.classList.toggle("active", settingsValue.pinAnvils !== false);
+  }
+
   themeToggle.textContent = settingsValue.theme === "light" ? "Mode nuit" : "Jour / Nuit";
 }
 
@@ -132,10 +142,19 @@ let doneIds = loadDoneIds();
 let champions = [];
 let settings = loadSettings();
 
+// Variables globales pour le LCU
+const liveBadge = document.getElementById("live-badge");
+let liveAvailableIds = null;
+let liveAnvilIds = new Set();
+let lcuState = "offline"; // "offline" | "waiting" | "live"
+
 function createCard(champion, isDone) {
   const layout = getLayout(settings.zoom || 1, settings.showTitle);
   const button = document.createElement("button");
-  button.className = `champion-card ${isDone ? "done" : ""} ${layout.showTitle ? "" : "compact"}`;
+  
+  const hasAnvil = liveAnvilIds.has(String(champion.key));
+  
+  button.className = `champion-card ${isDone ? "done" : ""} ${layout.showTitle ? "" : "compact"} ${hasAnvil ? "has-anvil" : ""}`;
   button.type = "button";
 
   if (layout.showTitle) {
@@ -157,13 +176,11 @@ function createCard(champion, isDone) {
 
   button.addEventListener("click", () => {
     const next = new Set(doneIds);
-
     if (next.has(champion.id)) {
       next.delete(champion.id);
     } else {
       next.add(champion.id);
     }
-
     doneIds = next;
     saveDoneIds(doneIds);
     render(champions);
@@ -196,22 +213,65 @@ async function loadChampions() {
 function render(championsList) {
   let filtered = getFilteredChampions(championsList);
 
-  // --- FILTRAGE LIVE ---
-  // Si on est en champ select, on ne garde QUE les champions proposés par l'API
   if (lcuState === "live" && liveAvailableIds) {
     filtered = filtered.filter((champion) => liveAvailableIds.has(champion.key));
   }
 
-  const todo = filtered.filter((champion) => !doneIds.has(champion.id));
-  const done = filtered.filter((champion) => doneIds.has(champion.id));
+  const todo = [];
+  const done = [];
+  const pinnedTodo = [];
+  const pinnedDone = [];
 
+  // Séparation dynamique : grilles classiques VS zone épinglée
+  filtered.forEach((champion) => {
+    const isDone = doneIds.has(champion.id);
+    const isAnvil = liveAnvilIds.has(String(champion.key));
+    const pinEnabled = settings.pinAnvils !== false;
+
+    if (pinEnabled && lcuState === "live" && isAnvil) {
+      if (isDone) {
+        pinnedDone.push(champion);
+      } else {
+        pinnedTodo.push(champion);
+      }
+    } else {
+      if (isDone) {
+        done.push(champion);
+      } else {
+        todo.push(champion);
+      }
+    }
+  });
+
+  // --- RENDU DES ENCLUMES ÉPINGLÉES ---
+  if (pinnedAnvilsContainer) {
+    pinnedAnvilsContainer.innerHTML = "";
+    if (pinnedTodo.length > 0 || pinnedDone.length > 0) {
+      pinnedAnvilsContainer.hidden = false;
+      // On affiche les 'à faire' en premier
+      pinnedTodo.forEach(champion => pinnedAnvilsContainer.appendChild(createCard(champion, false)));
+      // Puis les 'faits' à la fin avec le style spécifique
+      pinnedDone.forEach(champion => {
+        const card = createCard(champion, true);
+        card.classList.add("pinned-done");
+        pinnedAnvilsContainer.appendChild(card);
+      });
+    } else {
+      pinnedAnvilsContainer.hidden = true;
+    }
+  }
+
+  // --- RENDU DES LISTES CLASSIQUES ---
   todoList.innerHTML = "";
   doneList.innerHTML = "";
+  
+  const totalTodo = todo.length + pinnedTodo.length;
 
-  // Gestion des listes vides
   if (todo.length === 0) {
-    if (lcuState === "live" && filtered.length > 0) {
+    if (lcuState === "live" && filtered.length > 0 && totalTodo === 0) {
       todoList.innerHTML = '<div class="empty" style="color: #fbbf24; border-color: #fbbf24; background: rgba(251, 191, 36, 0.1);">Tous vos champions "À faire" sont bannis ou pris !<br><br>Choisissez-en un "Fait" ou prenez l\'aléatoire.</div>';
+    } else if (todo.length === 0 && totalTodo > 0) {
+      todoList.innerHTML = '<div class="empty">Tous vos champions à faire sont dans les enclumes en haut !</div>';
     } else {
       todoList.innerHTML = filtered.length === 0
         ? '<div class="empty">Aucun résultat pour cette recherche.</div>'
@@ -229,8 +289,9 @@ function render(championsList) {
     done.forEach((champion) => doneList.appendChild(createCard(champion, true)));
   }
 
-  todoCount.textContent = `${todo.length} champion(s)`;
-  doneCount.textContent = `${done.length} champion(s)`;
+  // Mise à jour des compteurs (ils incluent les épinglés)
+  todoCount.textContent = `${totalTodo} champion(s)`;
+  doneCount.textContent = `${done.length + pinnedDone.length} champion(s)`;
 }
 
 function normalizeName(value) {
@@ -251,51 +312,34 @@ function exportCheckedChampions() {
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(names).then(() => {
       exportListBtn.textContent = "Copié !";
-      setTimeout(() => {
-        exportListBtn.textContent = "Exporter";
-      }, 1200);
+      setTimeout(() => { exportListBtn.textContent = "Exporter"; }, 1200);
     });
   } else {
     importExportArea.select();
     document.execCommand("copy");
     exportListBtn.textContent = "Copié !";
-    setTimeout(() => {
-      exportListBtn.textContent = "Exporter";
-    }, 1200);
+    setTimeout(() => { exportListBtn.textContent = "Exporter"; }, 1200);
   }
 }
 
 function importCheckedChampions() {
-  const lines = importExportArea.value
-    .split(/\n+/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-
-  const names = new Map(
-    champions.map((champion) => [normalizeName(champion.name), champion.id])
-  );
-
+  const lines = importExportArea.value.split(/\n+/).map((line) => line.trim()).filter(Boolean);
+  const names = new Map(champions.map((champion) => [normalizeName(champion.name), champion.id]));
   const next = new Set(doneIds);
 
   lines.forEach((line) => {
     const match = names.get(normalizeName(line));
-    if (match) {
-      next.add(match);
-    }
+    if (match) next.add(match);
   });
 
   doneIds = next;
   saveDoneIds(doneIds);
   render(champions);
   importListBtn.textContent = "Importé";
-  setTimeout(() => {
-    importListBtn.textContent = "Importer";
-  }, 1200);
+  setTimeout(() => { importListBtn.textContent = "Importer"; }, 1200);
 }
 
-searchInput?.addEventListener("input", () => {
-  render(champions);
-});
+searchInput?.addEventListener("input", () => { render(champions); });
 
 settingsToggle?.addEventListener("click", () => {
   const isOpen = settingsPanel.hidden;
@@ -317,6 +361,13 @@ titleToggle?.addEventListener("click", () => {
   render(champions);
 });
 
+anvilsToggle?.addEventListener("click", () => {
+  settings.pinAnvils = settings.pinAnvils === false ? true : false;
+  saveSettings(settings);
+  applySettingsUI(settings);
+  render(champions);
+});
+
 themeToggle?.addEventListener("click", () => {
   settings.theme = settings.theme === "light" ? "dark" : "light";
   saveSettings(settings);
@@ -328,16 +379,13 @@ importListBtn?.addEventListener("click", importCheckedChampions);
 
 (async function init() {
   applySettingsUI(settings);
-
   try {
     champions = await loadChampions();
-
     if (!champions.length) {
       todoList.innerHTML = '<div class="empty">Aucun champion chargé. Vérifiez data/champions.json.</div>';
       doneList.innerHTML = '<div class="empty">Aucun champion chargé. Vérifiez data/champions.json.</div>';
       return;
     }
-
     render(champions);
   } catch (error) {
     console.error(error);
@@ -350,47 +398,51 @@ importListBtn?.addEventListener("click", importCheckedChampions);
 // --- LOGIQUE LIVE (LCU API POLL) ---
 // ==========================================
 
-const liveBadge = document.getElementById("live-badge");
-let liveAvailableIds = null;
-let lcuState = "offline"; // "offline" | "waiting" | "live"
-
 async function pollLcu() {
   try {
-    const res = await fetch("http://127.0.0.1:5000/api/available-champions");
+    const [champsRes, anvilsRes] = await Promise.all([
+        fetch("http://127.0.0.1:5000/api/available-champions").catch(() => null),
+        fetch("http://127.0.0.1:5000/api/anvils").catch(() => null)
+    ]);
     
-    if (res.ok) {
-      const data = await res.json();
-      // Le python renvoie des IDs numériques, notre JSON a des clés "key" en string
+    if (champsRes && champsRes.ok) {
+      const data = await champsRes.json();
       liveAvailableIds = new Set(data.map(String));
       
+      if (anvilsRes && anvilsRes.ok) {
+          const anvilData = await anvilsRes.json();
+          liveAnvilIds = new Set(anvilData.map(String));
+      } else {
+          liveAnvilIds.clear();
+      }
+
       if (lcuState !== "live") {
         lcuState = "live";
         liveBadge.textContent = "🟢 En Champ Select";
         liveBadge.className = "badge live";
       }
-      render(champions); // On raffraîchit à chaque changement de bans
+      render(champions);
     } else {
-      // Serveur en ligne, mais pas en champ select
       if (lcuState !== "waiting") {
         lcuState = "waiting";
         liveBadge.textContent = "🟡 Serveur ON (Attente CS)";
         liveBadge.className = "badge waiting";
         liveAvailableIds = null;
+        liveAnvilIds.clear();
         render(champions);
       }
     }
   } catch (e) {
-    // Le serveur python n'est pas lancé
     if (lcuState !== "offline") {
       lcuState = "offline";
       liveBadge.textContent = "🔴 Serveur OFF";
       liveBadge.className = "badge offline";
       liveAvailableIds = null;
+      liveAnvilIds.clear();
       render(champions);
     }
   }
 }
 
-// On sonde le client League of Legends toutes les 2 secondes
 setInterval(pollLcu, 2000);
 setTimeout(pollLcu, 500);

@@ -95,16 +95,46 @@ def get_lcu_credentials():
     except FileNotFoundError:
         return None, None
 
-@app.route('/api/available-champions')
-def available_champions():
+@app.route('/api/anvils')
+def get_anvils():
+    # 1. Récupération des credentials (nécessaire ici car la fonction est isolée)
     port, password = get_lcu_credentials()
     if not port:
-        return jsonify({"error": "Lockfile introuvable. Le jeu est-il lancé ?"}), 400
+        return jsonify([]) # Retourne un tableau vide si le jeu n'est pas lancé
+
+    # 2. Préparation de l'authentification
+    auth = base64.b64encode(f"riot:{password}".encode()).decode('utf-8')
+    headers = {"Authorization": f"Basic {auth}"}
+
+    try:
+        # 3. Appel de l'API Riot (avec la faute de frappe officielle)
+        url = f"https://127.0.0.1:{port}/lol-lobby-team-builder/champ-select/v1/crowd-favorte-champion-list"
+        resp = requests.get(url, headers=headers, verify=False)
+        
+        if resp.status_code == 200:
+            return jsonify(resp.json())
+        
+        # Si ce n'est pas 200, on retourne une liste vide pour éviter de casser le frontend
+        return jsonify([])
+        
+    except Exception as e:
+        print(f"Erreur lors de la récupération des enclumes : {e}")
+        return jsonify([])
+
+    # Pour tester, décommente simplement la ligne ci-dessous et commente le bloc 'try' au-dessus
+    # return jsonify([98, 5, 54, 902, 21])
+@app.route('/api/available-champions')
+def available_champions():
+    # 1. Récupération des credentials (obligatoire au début)
+    port, password = get_lcu_credentials()
+    if not port:
+        return jsonify({"error": "Lockfile introuvable."}), 400
 
     auth = base64.b64encode(f"riot:{password}".encode()).decode('utf-8')
     headers = {"Authorization": f"Basic {auth}"}
 
     try:
+        # 2. Récupération de la session
         session_url = f"https://127.0.0.1:{port}/lol-champ-select/v1/session"
         session_resp = requests.get(session_url, headers=headers, verify=False)
         
@@ -113,7 +143,7 @@ def available_champions():
             
         session_data = session_resp.json()
 
-        # ARAM
+        # 3. Logique de récupération des champions (déjà en place)
         if session_data.get('benchEnabled', False):
             available = [c['championId'] for c in session_data.get('benchChampions', [])]
             local_cell = session_data.get('localPlayerCellId')
@@ -122,7 +152,6 @@ def available_champions():
                     available.append(p['championId'])
             return jsonify(list(set(available)))
 
-        # ARENA / DRAFT / BLIND
         pickable_resp = requests.get(f"https://127.0.0.1:{port}/lol-champ-select/v1/pickable-champion-ids", headers=headers, verify=False)
         if pickable_resp.status_code != 200:
             return jsonify({"error": "Impossible de lire la collection."}), 500

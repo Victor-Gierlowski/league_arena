@@ -1,2 +1,5 @@
 .env
 build
+temp
+ws_scanner.py
+lcu_config.json

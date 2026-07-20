@@ -381,3 +381,69 @@ input[type="range"]:focus {
 :root[data-theme="light"] .download-btn {
   color: white;
 }
+
+.champion-card.has-anvil {
+    border: 3px solid gold;
+    box-shadow: 0 0 15px rgba(255, 215, 0, 0.8);
+    position: relative;
+}
+
+/* Optionnel : ajouter une petite pastille virtuelle */
+.champion-card.has-anvil::after {
+    content: '🔨'; /* Ou une URL vers une vraie image d'enclume */
+    position: absolute;
+    top: -5px;
+    right: -5px;
+    background: #222;
+    border-radius: 50%;
+    padding: 2px;
+}
+
+/* --- Enclumes épinglées en haut --- */
+.pinned-anvils {
+  display: flex;
+  gap: var(--card-gap);
+  overflow-x: auto;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  /* Barre de défilement discrète */
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.pinned-anvils::-webkit-scrollbar {
+  height: 8px;
+}
+
+.pinned-anvils::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 8px;
+}
+
+.pinned-anvils .champion-card {
+  /* Force l'affichage en ligne sans rétrécissement */
+  flex: 0 0 auto;
+  width: calc(var(--card-base-width) * var(--card-scale));
+}
+
+.champion-card.pinned-done {
+  opacity: 0.5; /* Rend la carte plus discrète */
+  filter: grayscale(0.5);
+}
+
+.champion-card.pinned-done::before {
+  content: '✓ Terminé';
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--card-done-border);
+  color: white;
+  font-size: 0.75rem;
+  font-weight: bold;
+  padding: 3px 10px;
+  border-radius: 999px;
+  z-index: 10;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  white-space: nowrap;
+}
